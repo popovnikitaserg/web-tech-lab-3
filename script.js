@@ -5,6 +5,7 @@
 
   const STORAGE_KEY_STATE = 'game2048_state';
   const STORAGE_KEY_BEST = 'game2048_bestScore';
+  const STORAGE_KEY_LEADERBOARD = 'game2048_leaderboard';
   
   let board = [];
   let score = 0;
@@ -65,6 +66,13 @@
 
     undoBtn.addEventListener('click', () => {
       handleUndo();
+    });
+    leaderboardBtn.addEventListener('click', () => {
+      openLeaderboard();
+    });
+
+    closeLeaderboardBtnEl.addEventListener('click', () => {
+      closeLeaderboard();
     });
 
     window.addEventListener('keydown', (e) => {
@@ -463,6 +471,121 @@
     } catch (e) {
       console.error('Не удалось сохранить лучший счёт', e);
     }
+  }
+
+  function loadLeaderboard() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_LEADERBOARD);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed;
+    } catch (e) {
+      console.error('Ошибка чтения лидерборда', e);
+      return [];
+    }
+  }
+
+  function saveLeaderboard(list) {
+    try {
+      localStorage.setItem(STORAGE_KEY_LEADERBOARD, JSON.stringify(list));
+    } catch (e) {
+      console.error('Ошибка сохранения лидерборда', e);
+    }
+  }
+
+  function handleSaveScore() {
+    const nameRaw = playerNameInputEl.value.trim();
+    const name = nameRaw || 'Аноним';
+
+    if (score <= 0) {
+      saveStatusEl.textContent = 'С нулевым счётом рекорд не сохраняется.';
+      return;
+    }
+
+    const leaderboard = loadLeaderboard();
+    const record = {
+      name,
+      score,
+      date: new Date().toISOString()
+    };
+
+    leaderboard.push(record);
+
+    leaderboard.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return new Date(b.date) - new Date(a.date);
+    });
+
+    const top10 = leaderboard.slice(0, 10);
+    saveLeaderboard(top10);
+
+    saveRecordBlockEl.classList.add('hidden');
+    saveStatusEl.textContent = 'Ваш рекорд сохранён!';
+    playerNameInputEl.value = '';
+
+    if (score > bestScore) {
+      bestScore = score;
+      saveBestScoreToStorage();
+      bestScoreEl.textContent = String(bestScore);
+    }
+  }
+
+  function openLeaderboard() {
+    const leaderboard = loadLeaderboard();
+
+    leaderboardBodyEl.innerHTML = '';
+
+    if (leaderboard.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 4;
+      td.textContent = 'Пока нет сохранённых рекордов.';
+      tr.appendChild(td);
+      leaderboardBodyEl.appendChild(tr);
+    } else {
+      leaderboard.forEach((item, index) => {
+        const tr = document.createElement('tr');
+
+        const tdIndex = document.createElement('td');
+        tdIndex.textContent = String(index + 1);
+        tr.appendChild(tdIndex);
+
+        const tdName = document.createElement('td');
+        tdName.textContent = item.name || 'Аноним';
+        tr.appendChild(tdName);
+
+        const tdScore = document.createElement('td');
+        tdScore.textContent = String(item.score);
+        tr.appendChild(tdScore);
+
+        const tdDate = document.createElement('td');
+        tdDate.textContent = formatDateTime(item.date);
+        tr.appendChild(tdDate);
+
+        leaderboardBodyEl.appendChild(tr);
+      });
+    }
+
+    leaderboardModalEl.classList.remove('hidden');
+    updateControlsVisibility();
+  }
+
+  function closeLeaderboard() {
+    leaderboardModalEl.classList.add('hidden');
+    updateControlsVisibility();
+  }
+
+  function formatDateTime(str) {
+    const d = new Date(str);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('ru-RU', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
   }
 
 

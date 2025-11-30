@@ -2,6 +2,10 @@
   'use strict';
 
   const SIZE = 4;
+
+  const STORAGE_KEY_STATE = 'game2048_state';
+  const STORAGE_KEY_BEST = 'game2048_bestScore';
+  
   let board = [];
   let score = 0;
   let bestScore = 0;
@@ -25,7 +29,8 @@
   function init() {
     cacheDom();
     initEventListeners();
-    startNewGame();
+    loadBestScoreFromStorage();
+    loadGameFromStorageOrStartNew();
   }
 
   function cacheDom() {
@@ -57,9 +62,12 @@
     newGameBtn.addEventListener('click', () => {
       startNewGame();
     });
-  }
 
-  window.addEventListener('keydown', (e) => {
+    undoBtn.addEventListener('click', () => {
+      handleUndo();
+    });
+
+    window.addEventListener('keydown', (e) => {
       if (isAnyOverlayVisible()) return;
       if (e.target && e.target.tagName === 'INPUT') return;
 
@@ -83,6 +91,21 @@
       }
     });
 
+    saveScoreBtnEl.addEventListener('click', () => {
+      handleSaveScore();
+    });
+
+    restartFromOverlayBtnEl.addEventListener('click', () => {
+      hideGameOverOverlay();
+      startNewGame();
+    });
+
+    closeOverlayBtnEl.addEventListener('click', () => {
+      hideGameOverOverlay();
+      updateControlsVisibility();
+    });
+  }
+
   function createEmptyBoard() {
     const arr = [];
     for (let r = 0; r < SIZE; r++) {
@@ -97,7 +120,7 @@
 
   function getRandomInt(min, max) {
     return Math.floor(Math.random() * (max - min + 1)) + min;
-    }
+  }
 
   function getEmptyCells(b) {
     const cells = [];
@@ -263,7 +286,6 @@
     const result = moveBoard(board, direction);
     if (!result.moved) return;
 
-
     prevState = {
       board: cloneBoard(board),
       score,
@@ -276,6 +298,7 @@
 
     if (score > bestScore) {
       bestScore = score;
+      saveBestScoreToStorage();
     }
 
     const tilesToAdd = getRandomInt(1, 2);
@@ -289,11 +312,25 @@
       gameOver = true;
     }
 
+    saveGameStateToStorage();
     render(newTiles, result.mergedPositions);
 
     if (gameOver) {
       showGameOverOverlay();
     }
+  }
+
+  function handleUndo() {
+    if (!undoAvailable || !prevState || gameOver) return;
+
+    board = cloneBoard(prevState.board);
+    score = prevState.score;
+    gameOver = prevState.gameOver;
+    undoAvailable = false;
+    prevState = null;
+
+    saveGameStateToStorage();
+    render();
   }
 
   function startNewGame() {
@@ -310,6 +347,7 @@
       if (cell) newTiles.push(cell);
     }
 
+    saveGameStateToStorage();
     render(newTiles, []);
     hideGameOverOverlay();
   }
@@ -357,6 +395,74 @@
   function isAnyOverlayVisible() {
     return !gameOverOverlayEl.classList.contains('hidden') ||
            !leaderboardModalEl.classList.contains('hidden');
+  }
+
+  function updateControlsVisibility() {
+    const shouldHideMobileControls = isAnyOverlayVisible() || gameOver;
+    if (shouldHideMobileControls) {
+      mobileControlsEl.classList.add('hidden');
+    } else {
+      mobileControlsEl.classList.remove('hidden');
+    }
+  }
+
+  function saveGameStateToStorage() {
+    const state = {
+      board,
+      score,
+      gameOver
+    };
+    try {
+      localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state));
+    } catch (e) {
+      console.error('Не удалось сохранить состояние игры в localStorage', e);
+    }
+  }
+
+  function loadGameFromStorageOrStartNew() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_STATE);
+      if (!raw) {
+        startNewGame();
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.board) || parsed.board.length !== SIZE) {
+        startNewGame();
+        return;
+      }
+      board = parsed.board;
+      score = parsed.score || 0;
+      gameOver = !!parsed.gameOver;
+      undoAvailable = false;
+      prevState = null;
+
+      render();
+      if (gameOver) {
+        showGameOverOverlay();
+      }
+    } catch (e) {
+      console.error('Ошибка загрузки игры из localStorage', e);
+      startNewGame();
+    }
+  }
+
+  function loadBestScoreFromStorage() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_BEST);
+      const savedBest = raw ? parseInt(raw, 10) : 0;
+      bestScore = Number.isFinite(savedBest) ? savedBest : 0;
+    } catch (e) {
+      bestScore = 0;
+    }
+  }
+
+  function saveBestScoreToStorage() {
+    try {
+      localStorage.setItem(STORAGE_KEY_BEST, String(bestScore));
+    } catch (e) {
+      console.error('Не удалось сохранить лучший счёт', e);
+    }
   }
 
 

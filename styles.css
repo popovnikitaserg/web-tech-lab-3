@@ -118,7 +118,7 @@ body {
   grid-template-columns: repeat(4, 1fr);
   grid-template-rows: repeat(4, 1fr);
   gap: 10px;
-  width: min(100%, 420px);
+  width: min(100vw, 420px);
   height: min(100vw, 420px);
 }
 

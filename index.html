@@ -7,9 +7,93 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div id="app">
-  </div>
+<div class="page">
+  <header class="header">
+    <div class="title-block">
+      <h1>2048</h1>
+      <p class="subtitle">Веб-версия игры с таблицей лидеров</p>
+    </div>
 
-  <script src="script.js"></script>
+    <div class="score-blocks">
+      <div class="score-box">
+        <span class="label">Счёт</span>
+        <span id="score">0</span>
+      </div>
+      <div class="score-box">
+        <span class="label">Лучший</span>
+        <span id="best-score">0</span>
+      </div>
+    </div>
+
+    <div class="control-buttons">
+      <button id="new-game-btn" class="btn primary">Новая игра</button>
+      <button id="undo-btn" class="btn" disabled>Отмена хода</button>
+      <button id="leaderboard-btn" class="btn">Рекорды</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="board-wrapper">
+      <div id="game-board" class="board">
+      </div>
+
+      <div id="mobile-controls" class="mobile-controls">
+        <button class="btn-circle" data-dir="up">↑</button>
+        <div class="mobile-middle-row">
+          <button class="btn-circle" data-dir="left">←</button>
+          <button class="btn-circle" data-dir="down">↓</button>
+          <button class="btn-circle" data-dir="right">→</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>Управление: клавиши ← ↑ → ↓ на десктопе, кнопки (или свайпы, если добавишь) на мобильных.</p>
+  </footer>
+</div>
+
+
+<div id="game-over-overlay" class="overlay hidden">
+  <div class="overlay-content">
+    <h2 id="game-over-title">Игра окончена!</h2>
+    <p id="game-over-message"></p>
+
+    <div id="save-record-block" class="save-record-block">
+      <label for="player-name">Введите имя для таблицы рекордов:</label>
+      <input id="player-name" type="text" maxlength="20" placeholder="Ваше имя">
+      <button id="save-score-btn" class="btn primary">Сохранить результат</button>
+    </div>
+
+    <p id="save-status" class="save-status"></p>
+
+    <div class="overlay-buttons">
+      <button id="restart-from-overlay-btn" class="btn primary">Начать заново</button>
+      <button id="close-overlay-btn" class="btn">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="leaderboard-modal" class="overlay hidden">
+  <div class="overlay-content">
+    <h2>Таблица рекордов</h2>
+    <table class="leaderboard-table">
+      <thead>
+      <tr>
+        <th>#</th>
+        <th>Имя</th>
+        <th>Очки</th>
+        <th>Дата</th>
+      </tr>
+      </thead>
+      <tbody id="leaderboard-body">
+      </tbody>
+    </table>
+    <button id="close-leaderboard-btn" class="btn primary">Закрыть</button>
+  </div>
+</div>
+
+<script src="script.js"></script>
 </body>
 </html>

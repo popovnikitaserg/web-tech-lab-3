@@ -25,6 +25,11 @@
 
   let leaderboardModalEl, leaderboardBodyEl, closeLeaderboardBtnEl;
 
+  const SWIPE_THRESHOLD = 40;
+
+  let touchStartX = null;
+  let touchStartY = null;
+
   document.addEventListener('DOMContentLoaded', init);
 
   function init() {
@@ -112,6 +117,48 @@
       hideGameOverOverlay();
       updateControlsVisibility();
     });
+
+    if (boardEl) {
+      boardEl.addEventListener('touchstart', handleTouchStart, { passive: true });
+      boardEl.addEventListener('touchend', handleTouchEnd, { passive: true });
+    };
+  }
+
+  function handleTouchStart(e) {
+    const touch = e.changedTouches[0];
+    touchStartX = touch.clientX;
+    touchStartY = touch.clientY;
+  }
+
+  function handleTouchEnd(e) {
+    if (touchStartX === null || touchStartY === null) return;
+    if (isAnyOverlayVisible()) {
+      touchStartX = touchStartY = null;
+      return;
+    }
+
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - touchStartX;
+    const dy = touch.clientY - touchStartY;
+
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+
+    if (Math.max(absX, absY) < SWIPE_THRESHOLD) {
+      touchStartX = touchStartY = null;
+      return;
+    }
+
+    let dir;
+    if (absX > absY) {
+      dir = dx > 0 ? 'right' : 'left';
+    } else {
+      dir = dy > 0 ? 'down' : 'up';
+    }
+
+    handleMove(dir);
+
+    touchStartX = touchStartY = null;
   }
 
   function createEmptyBoard() {
@@ -289,15 +336,17 @@
 
   function handleMove(direction) {
     if (gameOver) return;
-    if (isAnyOverlayVisible()) return;
+    if (isAnyOverlayVisible && isAnyOverlayVisible()) return;
+
+    const prevBoardForAnim = cloneBoard(board);
 
     const result = moveBoard(board, direction);
     if (!result.moved) return;
 
     prevState = {
-      board: cloneBoard(board),
-      score,
-      gameOver
+        board: cloneBoard(board),
+        score,
+        gameOver
     };
     undoAvailable = true;
 
@@ -305,28 +354,29 @@
     score += result.scoreGained;
 
     if (score > bestScore) {
-      bestScore = score;
-      saveBestScoreToStorage();
+        bestScore = score;
+        saveBestScoreToStorage();
     }
 
     const tilesToAdd = getRandomInt(1, 2);
     const newTiles = [];
     for (let i = 0; i < tilesToAdd; i++) {
-      const cell = addRandomTile(board);
-      if (cell) newTiles.push(cell);
+        const cell = addRandomTile(board);
+        if (cell) newTiles.push(cell);
     }
 
-    if (isGameOverBoard(board)) {
-      gameOver = true;
+    if (isGameOverBoard && isGameOverBoard(board)) {
+        gameOver = true;
     }
 
     saveGameStateToStorage();
-    render(newTiles, result.mergedPositions);
+
+    render(newTiles, result.mergedPositions, direction, prevBoardForAnim);
 
     if (gameOver) {
-      showGameOverOverlay();
+        showGameOverOverlay();
     }
-  }
+    }
 
   function handleUndo() {
     if (!undoAvailable || !prevState || gameOver) return;
@@ -360,45 +410,57 @@
     hideGameOverOverlay();
   }
 
-  function render(newTiles = [], mergedPositions = []) {
-    renderBoard(newTiles, mergedPositions);
+  function render(newTiles = [], mergedPositions = [], moveDirection = null, prevBoard = null) {
+    renderBoard(newTiles, mergedPositions, moveDirection, prevBoard);
     scoreEl.textContent = String(score);
     bestScoreEl.textContent = String(bestScore);
 
     undoBtn.disabled = !undoAvailable || gameOver;
 
-  }
+    updateControlsVisibility();
+    }
 
-  function renderBoard(newTiles, mergedPositions) {
+  function renderBoard(newTiles, mergedPositions, moveDirection, prevBoard) {
     boardEl.innerHTML = '';
+
+    const moveClass = moveDirection ? ('tile-move-' + moveDirection) : null;
+
     for (let r = 0; r < SIZE; r++) {
-      for (let c = 0; c < SIZE; c++) {
+        for (let c = 0; c < SIZE; c++) {
         const value = board[r][c];
         const tile = document.createElement('div');
         tile.classList.add('tile');
 
         if (value === 0) {
-          tile.classList.add('tile-empty');
+            tile.classList.add('tile-empty');
         } else {
-          tile.textContent = value;
-          let valClass = 'tile-super';
-          if (value <= 2048) {
+            tile.textContent = value;
+            let valClass = 'tile-super';
+            if (value <= 2048) {
             valClass = 'tile-' + value;
-          }
-          tile.classList.add(valClass);
+            }
+            tile.classList.add(valClass);
 
-          if (newTiles.some(cell => cell.row === r && cell.col === c)) {
+            const isNew = newTiles.some(cell => cell.row === r && cell.col === c);
+            const isMerged = mergedPositions.some(cell => cell.row === r && cell.col === c);
+
+            if (isNew) {
             tile.classList.add('tile-new');
-          }
-          if (mergedPositions.some(cell => cell.row === r && cell.col === c)) {
+            } else if (isMerged) {
             tile.classList.add('tile-merged');
-          }
+            } else if (moveClass && prevBoard) {
+            const prevValue = prevBoard[r][c];
+            const shouldSlide = prevValue !== value && value !== 0;
+            if (shouldSlide) {
+                tile.classList.add(moveClass);
+            }
+            }
         }
 
         boardEl.appendChild(tile);
-      }
+        }
     }
-  }
+    }
 
   function isAnyOverlayVisible() {
     return !gameOverOverlayEl.classList.contains('hidden') ||

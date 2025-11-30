@@ -59,6 +59,30 @@
     });
   }
 
+  window.addEventListener('keydown', (e) => {
+      if (isAnyOverlayVisible()) return;
+      if (e.target && e.target.tagName === 'INPUT') return;
+
+      switch (e.key) {
+        case 'ArrowLeft':
+          e.preventDefault();
+          handleMove('left');
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          handleMove('right');
+          break;
+        case 'ArrowUp':
+          e.preventDefault();
+          handleMove('up');
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          handleMove('down');
+          break;
+      }
+    });
+
   function createEmptyBoard() {
     const arr = [];
     for (let r = 0; r < SIZE; r++) {
@@ -96,6 +120,180 @@
     b[cell.row][cell.col] = value;
 
     return cell;
+  }
+
+  function processLineLeft(line) {
+    let cells = line.filter(v => v !== 0);
+    let scoreGained = 0;
+    const mergedIndices = new Set();
+
+    let merged;
+    do {
+      merged = false;
+      for (let i = 0; i < cells.length - 1; i++) {
+        if (cells[i] !== 0 && cells[i] === cells[i + 1]) {
+          const mergedValue = cells[i] * 2;
+          scoreGained += mergedValue;
+          cells[i] = mergedValue;
+          cells.splice(i + 1, 1);
+          merged = true;
+          mergedIndices.add(i);
+          break;
+        }
+      }
+    } while (merged);
+
+    while (cells.length < SIZE) {
+      cells.push(0);
+    }
+
+    return {
+      newLine: cells,
+      scoreGained,
+      mergedIndices: Array.from(mergedIndices)
+    };
+  }
+
+  function moveBoard(b, direction) {
+    const newBoard = createEmptyBoard();
+    let totalScoreGained = 0;
+    let moved = false;
+    const mergedPositions = [];
+
+    if (direction === 'left' || direction === 'right') {
+      for (let r = 0; r < SIZE; r++) {
+        const row = b[r].slice();
+        let line = row;
+        let reversed = false;
+
+        if (direction === 'right') {
+          line = row.slice().reverse();
+          reversed = true;
+        }
+
+        const { newLine, scoreGained, mergedIndices } = processLineLeft(line);
+        totalScoreGained += scoreGained;
+
+        let finalLine = newLine;
+        if (reversed) {
+          finalLine = newLine.slice().reverse();
+        }
+
+        for (let c = 0; c < SIZE; c++) {
+          newBoard[r][c] = finalLine[c];
+          if (finalLine[c] !== b[r][c]) moved = true;
+        }
+
+        mergedIndices.forEach(idx => {
+          let col = idx;
+          if (reversed) {
+            col = SIZE - 1 - idx;
+          }
+          mergedPositions.push({ row: r, col });
+        });
+      }
+    } else {
+      for (let c = 0; c < SIZE; c++) {
+        const col = [];
+        for (let r = 0; r < SIZE; r++) {
+          col.push(b[r][c]);
+        }
+
+        let line = col;
+        let reversed = false;
+
+        if (direction === 'down') {
+          line = col.slice().reverse();
+          reversed = true;
+        }
+
+        const { newLine, scoreGained, mergedIndices } = processLineLeft(line);
+        totalScoreGained += scoreGained;
+
+        let finalCol = newLine;
+        if (reversed) {
+          finalCol = newLine.slice().reverse();
+        }
+
+        for (let r = 0; r < SIZE; r++) {
+          newBoard[r][c] = finalCol[r];
+          if (finalCol[r] !== b[r][c]) moved = true;
+        }
+
+        mergedIndices.forEach(idx => {
+          let row = idx;
+          if (reversed) {
+            row = SIZE - 1 - idx;
+          }
+          mergedPositions.push({ row, col: c });
+        });
+      }
+    }
+
+    return {
+      board: newBoard,
+      moved,
+      scoreGained: totalScoreGained,
+      mergedPositions
+    };
+  }
+
+  function isGameOverBoard(b) {
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (b[r][c] === 0) return false;
+      }
+    }
+
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const value = b[r][c];
+        if (r + 1 < SIZE && b[r + 1][c] === value) return false;
+        if (c + 1 < SIZE && b[r][c + 1] === value) return false;
+      }
+    }
+
+    return true;
+  }
+
+  function handleMove(direction) {
+    if (gameOver) return;
+    if (isAnyOverlayVisible()) return;
+
+    const result = moveBoard(board, direction);
+    if (!result.moved) return;
+
+
+    prevState = {
+      board: cloneBoard(board),
+      score,
+      gameOver
+    };
+    undoAvailable = true;
+
+    board = result.board;
+    score += result.scoreGained;
+
+    if (score > bestScore) {
+      bestScore = score;
+    }
+
+    const tilesToAdd = getRandomInt(1, 2);
+    const newTiles = [];
+    for (let i = 0; i < tilesToAdd; i++) {
+      const cell = addRandomTile(board);
+      if (cell) newTiles.push(cell);
+    }
+
+    if (isGameOverBoard(board)) {
+      gameOver = true;
+    }
+
+    render(newTiles, result.mergedPositions);
+
+    if (gameOver) {
+      showGameOverOverlay();
+    }
   }
 
   function startNewGame() {
@@ -156,6 +354,19 @@
     }
   }
 
+  function isAnyOverlayVisible() {
+    return !gameOverOverlayEl.classList.contains('hidden') ||
+           !leaderboardModalEl.classList.contains('hidden');
+  }
+
+
+  function showGameOverOverlay() {
+    gameOverMessageEl.textContent = `Ваш счёт: ${score}`;
+    saveRecordBlockEl.classList.remove('hidden');
+    saveStatusEl.textContent = '';
+    playerNameInputEl.value = '';
+    gameOverOverlayEl.classList.remove('hidden');
+  }
 
   function hideGameOverOverlay() {
     gameOverOverlayEl.classList.add('hidden');

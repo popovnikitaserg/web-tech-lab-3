@@ -118,7 +118,7 @@ body {
   grid-template-columns: repeat(4, 1fr);
   grid-template-rows: repeat(4, 1fr);
   gap: 10px;
-  width: min(100%, 420px);
+  width: min(100vw, 420px);
   height: min(100vw, 420px);
 }
 
@@ -129,11 +129,79 @@ body {
   align-items: center;
   font-weight: bold;
   font-size: 1.5rem;
-  transition: transform 0.12s ease, background-color 0.12s ease;
+  transition: background-color 0.12s ease;
 }
 
 .tile-empty {
   background: #cdc1b4;
+}
+
+.tile-2 { background: #eee4da; color: #776e65; }
+.tile-4 { background: #ede0c8; color: #776e65; }
+.tile-8 { background: #f2b179; color: #f9f6f2; }
+.tile-16 { background: #f59563; color: #f9f6f2; }
+.tile-32 { background: #f67c5f; color: #f9f6f2; }
+.tile-64 { background: #f65e3b; color: #f9f6f2; }
+.tile-128 { background: #edcf72; color: #f9f6f2; font-size: 1.3rem; }
+.tile-256 { background: #edcc61; color: #f9f6f2; font-size: 1.3rem; }
+.tile-512 { background: #edc850; color: #f9f6f2; font-size: 1.3rem; }
+.tile-1024 { background: #edc53f; color: #f9f6f2; font-size: 1.1rem; }
+.tile-2048 { background: #edc22e; color: #f9f6f2; font-size: 1.1rem; }
+.tile-super { background: #3c3a32; color: #f9f6f2; font-size: 1.1rem; }
+
+.tile-new {
+  animation: pop-in 0.15s ease;
+}
+
+.tile-merged {
+  animation: pop-merge 0.18s ease;
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pop-merge {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+.tile-move-left {
+  animation: move-left 0.4s ease;
+}
+
+.tile-move-right {
+  animation: move-right 0.4s ease;
+}
+
+.tile-move-up {
+  animation: move-up 0.4s ease;
+}
+
+.tile-move-down {
+  animation: move-down 0.4s ease;
+}
+
+@keyframes move-left {
+  from { transform: translateX(-40%); }
+  to   { transform: translateX(0); }
+}
+
+@keyframes move-right {
+  from { transform: translateX(40%); }
+  to   { transform: translateX(0); }
+}
+
+@keyframes move-up {
+  from { transform: translateY(-40%); }
+  to   { transform: translateY(0); }
+}
+
+@keyframes move-down {
+  from { transform: translateY(40%); }
+  to   { transform: translateY(0); }
 }
 
 .overlay {
